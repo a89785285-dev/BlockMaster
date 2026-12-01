@@ -21,7 +21,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. إعداد Java
+      # 2. إعداد Java 17
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
@@ -37,19 +37,16 @@ jobs:
       # 4. إعداد Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
-      # 5. تثبيت Android SDK
+      # 5. تثبيت مكونات Android SDK
       - name: Install Android SDK Components
         run: |
-          sdkmanager --install "platform-tools"
-          sdkmanager --install "platforms;android-35"
-          sdkmanager --install "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      # 6. قبول التراخيص
-      - name: Accept Android Licenses
-        run: yes | sdkmanager --licenses || true
-
-      # 7. التحقق من ملفات المشروع
+      # 6. التحقق من ملفات المشروع
       - name: Verify Project
         run: |
           echo "Checking project files..."
@@ -58,18 +55,23 @@ jobs:
           test -f app/build.gradle.kts
           echo "Project files found!"
 
-      # 8. بناء APK
+      # 7. بناء APK
       - name: Build Debug APK
         run: |
           gradle --no-daemon assembleDebug
 
-      # 9. التأكد من وجود APK
+      # 8. التأكد من وجود APK
       - name: Verify APK
         run: |
-          ls -lh app/build/outputs/apk/debug/
-          test -f app/build/outputs/apk/debug/app-debug.apk
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK" ]; then
+            echo "APK file not found!"
+            exit 1
+          fi
+          ls -lh "$APK"
+          echo "APK build successful!"
 
-      # 10. رفع APK
+      # 9. رفع APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
