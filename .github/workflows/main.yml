@@ -18,15 +18,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_SDK_ROOT/licenses"
+          printf '%s\n' "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
+          printf '%s\n' "84831b9409646161da1ba0ad1f3944f9606a8211" > "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
         working-directory: BlockMasterKotlin
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
