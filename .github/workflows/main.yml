@@ -71,11 +71,22 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
 
+          cat > "$RUNNER_TEMP/jvm17.init.gradle" <<'EOF'
+          gradle.projectsEvaluated {
+              allprojects {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+              }
+          }
+          EOF
+
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon --init-script "$RUNNER_TEMP/jvm17.init.gradle" assembleDebug
           else
-            gradle --no-daemon assembleDebug
+            gradle --no-daemon --init-script "$RUNNER_TEMP/jvm17.init.gradle" assembleDebug
           fi
 
       - name: Verify APK
