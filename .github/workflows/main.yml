@@ -17,65 +17,83 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. تحميل المشروع
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. إعداد Java 17
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. إعداد Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # 4. إعداد Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
-      # 5. تثبيت مكونات Android SDK
       - name: Install Android SDK Components
         run: |
           yes | sdkmanager --licenses
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      # 6. التحقق من ملفات المشروع
-      - name: Verify Project
+      - name: Extract Android Project
         run: |
-          echo "Checking project files..."
-          ls -la
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
-          echo "Project files found!"
+          if [ ! -f "BlockMaster-Kotlin-Native.zip" ]; then
+            echo "Project ZIP not found!"
+            exit 1
+          fi
 
-      # 7. بناء APK
+          mkdir -p android-project
+          unzip -q BlockMaster-Kotlin-Native.zip -d android-project
+
+          SETTINGS_FILE=$(find android-project -type f -name "settings.gradle.kts" -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "settings.gradle.kts not found inside ZIP!"
+            find android-project -maxdepth 4 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "app/build.gradle.kts not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project found: $PROJECT_DIR"
+
       - name: Build Debug APK
         run: |
-          gradle --no-daemon assembleDebug
+          cd "$PROJECT_DIR"
 
-      # 8. التأكد من وجود APK
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon assembleDebug
+          else
+            gradle --no-daemon assembleDebug
+          fi
+
       - name: Verify APK
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
           if [ ! -f "$APK" ]; then
             echo "APK file not found!"
             exit 1
           fi
-          ls -lh "$APK"
-          echo "APK build successful!"
 
-      # 9. رفع APK
+          cp "$APK" "$GITHUB_WORKSPACE/BLOCK-MASTER-Android-APK.apk"
+          ls -lh "$GITHUB_WORKSPACE/BLOCK-MASTER-Android-APK.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BLOCK-MASTER-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: BLOCK-MASTER-Android-APK.apk
           if-no-files-found: error
           retention-days: 14
